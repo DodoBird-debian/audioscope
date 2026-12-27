@@ -1,0 +1,18 @@
+[project]
+name = "audioscope"
+version = "0.1.0"
+description = "Real-time Linux PipeWire/PulseAudio oscilloscope and FFT spectrum analyzer with auto-detect and auto-attach"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12"
+dependencies = [
+    "aiohttp>=3.14.5",
+    "numpy>=2.5.5",
+]
+
+[project.scripts]
+audioscope = "audioscope:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"

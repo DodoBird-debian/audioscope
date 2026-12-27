@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AudioScope — Oscilloscope &amp; FFT Analyzer</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Instrument Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" id="connDot" title="WebSocket Status"></span>
+        <h1>AudioScope</h1>
+        <span class="status-pill" id="statusReason">Connecting...</span>
+      </div>
+
+      <div class="metrics-bar">
+        <div class="metric">
+          <span class="metric-label">RMS</span>
+          <span class="metric-val" id="mRms">-100.0 dB</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">PEAK</span>
+          <span class="metric-val" id="mPeak">-100.0 dB</span>
+          <span class="clip-badge" id="mClip" hidden>CLIP</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Vpp</span>
+          <span class="metric-val" id="mVpp">0.000</span>
+        </div>
+        <div class="metric metric-wide">
+          <span class="metric-label">DOMINANT FREQ</span>
+          <span class="metric-val accent" id="mFreq">— Hz</span>
+          <span class="metric-sub" id="mNote">—</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-toggle" id="btnDcBlock" title="Remove DC offset">DC Block</button>
+        <button class="btn btn-run" id="btnPause">RUN</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Left Sidebar: Inputs & Auto-Detect -->
+      <aside class="sidebar">
+        <section class="panel auto-panel">
+          <div class="panel-header">
+            <span class="panel-title">AUTO-DETECT &amp; ATTACH</span>
+            <label class="switch">
+              <input type="checkbox" id="chkAutoAttach" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <p class="auto-hint" id="autoHint">
+            Automatically attaches when a jack is plugged in or a live signal appears.
+          </p>
+          <div class="control-row">
+            <label for="rngThreshold">Signal Threshold</label>
+            <span class="mono-val" id="lblThreshold">-45 dBFS</span>
+          </div>
+          <input type="range" id="rngThreshold" min="-75" max="-15" step="1" value="-45" />
+        </section>
+
+        <section class="panel inputs-panel">
+          <div class="panel-header">
+            <span class="panel-title">PHYSICAL INPUTS</span>
+            <button class="btn-icon" id="btnRefresh" title="Rescan audio devices">↻</button>
+          </div>
+          <div class="input-list" id="physicalList">
+            <div class="empty-msg">Scanning PipeWire devices...</div>
+          </div>
+
+          <div class="monitor-section">
+            <button class="monitor-toggle" id="btnToggleMonitors">
+              <span id="monitorCaret">▸</span> Loopback / System Monitors
+              <span class="count-badge" id="monitorCount">0</span>
+            </button>
+            <div class="input-list" id="monitorList" hidden></div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Main Dual-Display Instrument Area -->
+      <main class="displays">
+        <!-- Oscilloscope Panel -->
+        <section class="scope-panel">
+          <div class="scope-toolbar">
+            <div class="scope-title-group">
+              <span class="scope-title">OSCILLOSCOPE</span>
+              <span class="trig-badge" id="trigBadge">AUTO</span>
+              <span class="hover-readout" id="scopeHover"></span>
+            </div>
+
+            <div class="scope-controls">
+              <label class="ctrl">
+                <span>Span</span>
+                <select id="selTimebase">
+                  <option value="5">5 ms</option>
+                  <option value="10">10 ms</option>
+                  <option value="20" selected>20 ms</option>
+                  <option value="50">50 ms</option>
+                  <option value="100">100 ms</option>
+                  <option value="200">200 ms</option>
+                  <option value="500">500 ms</option>
+                </select>
+              </label>
+
+              <label class="ctrl">
+                <span>Gain</span>
+                <select id="selGain">
+                  <option value="auto">Auto</option>
+                  <option value="0.5">0.5×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="2">2×</option>
+                  <option value="4">4×</option>
+                  <option value="8">8×</option>
+                  <option value="16">16×</option>
+                </select>
+              </label>
+
+              <label class="ctrl">
+                <span>Trig</span>
+                <select id="selTrigMode">
+                  <option value="auto" selected>Auto</option>
+                  <option value="normal">Normal</option>
+                  <option value="free">Free</option>
+                </select>
+              </label>
+
+              <button class="btn-chip" id="btnSlope" title="Trigger edge slope">↗ Rise</button>
+
+              <label class="ctrl ctrl-slider">
+                <span>Lvl</span>
+                <input type="range" id="rngTrigLevel" min="-0.9" max="0.9" step="0.02" value="0" />
+                <span class="mono-val" id="lblTrigLevel">0.00</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="scopeCanvas"></canvas>
+          </div>
+        </section>
+
+        <!-- FFT Spectrum Panel -->
+        <section class="scope-panel">
+          <div class="scope-toolbar">
+            <div class="scope-title-group">
+              <span class="scope-title fft-title">FFT SPECTRUM</span>
+              <span class="hover-readout" id="fftHover"></span>
+            </div>
+
+            <div class="scope-controls">
+              <label class="ctrl">
+                <span>Size</span>
+                <select id="selFftSize">
+                  <option value="1024">1024</option>
+                  <option value="2048">2048</option>
+                  <option value="4096" selected>4096</option>
+                  <option value="8192">8192</option>
+                </select>
+              </label>
+
+              <label class="ctrl">
+                <span>Win</span>
+                <select id="selWindow">
+                  <option value="hann" selected>Hann</option>
+                  <option value="hamming">Hamming</option>
+                  <option value="blackman">Blackman</option>
+                  <option value="flattop">Flat-top</option>
+                  <option value="rect">Rect</option>
+                </select>
+              </label>
+
+              <button class="btn-chip active" id="btnFftScale" title="Toggle Log / Linear frequency axis">Log Hz</button>
+              <button class="btn-chip active" id="btnPeakHold" title="Show peak hold trace">Peak Hold</button>
+              <button class="btn-chip" id="btnResetPeaks" title="Clear peak hold">Clear</button>
+
+              <label class="ctrl ctrl-slider">
+                <span>Smooth</span>
+                <input type="range" id="rngSmooth" min="0" max="0.88" step="0.04" value="0.44" />
+              </label>
+            </div>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="fftCanvas"></canvas>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
